@@ -129,5 +129,35 @@ void test_main(int argc, char *argv[]) {
 # testy is compatible with CMake/CTest and Github CI
 
 The library `main()` returns 0 on a successful test pass. On a test case failure it
-returns the number of failures. These simple steps allow for tests to be run by
-the CMake CTest tool and used with Github CI workflows.
+returns the number of failures, capped at 255 (exit codes are 8 bits on POSIX
+systems, so 256 failures would otherwise wrap around to 0 and look like success).
+These simple steps allow for tests to be run by the CMake CTest tool and used
+with Github CI workflows.
+
+# Machine-readable results
+
+Set the `TESTY_REPORT` environment variable to a file path and testy also writes
+one JSON object per line to that file (JSON Lines). The console output is unchanged.
+
+```sh
+TESTY_REPORT=results.jsonl ./example_test
+```
+
+```json
+{"type":"test","n":1,"module":"Sample test","suite":"Basic","desc":"((1 + 1) == 2)","result":"pass","file":"example_test.c","line":15}
+{"type":"test","n":2,"module":"Sample test","suite":"Basic","desc":"This test passes","result":"pass","file":"example_test.c","line":16}
+{"type":"end","tests":2,"failed":0,"skipped":0}
+```
+
+- `result` is `pass`, `fail` or `skip`. `desc` is the `TESTEX` message, or the
+  expression text for `TEST`. Skipped tests have `"n":0` and no file or line.
+  `file` is the compiler's `__FILE__`, which is often a full path.
+- Each line is flushed as soon as it is written, so if the code under test
+  crashes, the results up to that point are kept.
+- The final `end` record is written only when the run finishes normally. If it
+  is missing, the program crashed or exited before reaching the end.
+- Output printed by the code under test goes to the console only, so it can't
+  corrupt the report, unlike scraping the console output.
+
+stdout is also flushed after every test case, so console output written before
+a crash is not lost when output is piped (for example under CTest).

@@ -80,21 +80,31 @@
 
 #endif // TESTY_NO_COLOR
 
-#define TEST_ASSERT(expr, f, l) \
-    do { \
-        if ((expr)) { puts(CHECK_MARK); } \
-        else { puts(X_MARK); test_failures++; printf("\tTest %sfailed%s at [%s%s:%d%s]\n", TERM_BRIGHT_RED, TERM_RESET, TERM_BRIGHT_RED, (f), (l), TERM_RESET); } \
-    } while(0)
+// Record one test result: prints the PASS/FAIL marker, counts failures, and
+// writes a line to the TESTY_REPORT file if one is open. Defined in test_main.c.
+void testy_result(int passed, const char *desc, const char *file, int line);
+void testy_skip(const char *desc);
+void testy_suite(const char *name);
+void testy_module(const char *name);
+int testy_end(void);
+
+#define TEST_ASSERT(expr, f, l) testy_result(!!(expr), NULL, (f), (l))
+
+// stdout is flushed after the "N test case:" prefix so that, if the code under
+// test crashes, the log still shows which test case was running.
+#define TESTY_PREFIX(desc) do { printf("\t%d test case: %s%s%s ", ++test_number, TERM_CYAN, (desc), TERM_RESET); fflush(stdout); } while(0)
 
 // simple test harness
 #define BEGIN_TESTS()   printf("%sBegin test pass%s...\n", TERM_BRIGHT_MAGENTA, TERM_RESET)
-#define TEST(s)         do { printf("\t%d test case: %s%s%s ", ++test_number, TERM_CYAN, #s, TERM_RESET); TEST_ASSERT(s, __FILE__, __LINE__); } while(0)
-#define TESTEX(msg,s)   do { printf("\t%d test case: %s%s%s ", ++test_number, TERM_CYAN, msg, TERM_RESET); TEST_ASSERT(s, __FILE__, __LINE__); } while(0)
+#define TEST(s)         do { TESTY_PREFIX(#s); testy_result(!!(s), #s, __FILE__, __LINE__); } while(0)
+#define TESTEX(msg,s)   do { TESTY_PREFIX(msg); testy_result(!!(s), (msg), __FILE__, __LINE__); } while(0)
 #define COMMENT(s)      printf("\n\t%s%s%s\n", TERM_BRIGHT_BLUE, s, TERM_RESET)
-#define SUITE(s)        do { printf("\nTesting suite %s%s%s...\n", TERM_YELLOW, s, TERM_RESET); test_suites++; } while(0)
-#define MODULE(s)       do { printf("\nModule %s%s%s...\n", TERM_BRIGHT_MAGENTA, s, TERM_RESET); test_modules++; } while(0)
-#define SKIP_TEST(s)  do { printf("\t%s%s%s %sSKIPPED%s\n", TERM_CYAN, #s, TERM_RESET, TERM_YELLOW, TERM_RESET); test_skipped++; } while(0)
-#define END_TESTS()     do { printf("\n%sTest pass completed%s.\nEvaluated %s%d%s modules, %s%d%s suites, and %s%d%s tests with %s%d%s failed and %s%d%s skipped test case(s).\n\n", TERM_BRIGHT_MAGENTA, TERM_RESET, TERM_GREEN, test_modules, TERM_RESET, TERM_GREEN, test_suites, TERM_RESET, TERM_GREEN, test_number, TERM_RESET, test_failures ? TERM_BRIGHT_RED : TERM_GREEN, test_failures, TERM_RESET, TERM_YELLOW, test_skipped, TERM_RESET); return test_failures; } while(0)
+#define SUITE(s)        do { printf("\nTesting suite %s%s%s...\n", TERM_YELLOW, s, TERM_RESET); test_suites++; testy_suite(s); } while(0)
+#define MODULE(s)       do { printf("\nModule %s%s%s...\n", TERM_BRIGHT_MAGENTA, s, TERM_RESET); test_modules++; testy_module(s); } while(0)
+#define SKIP_TEST(s)  do { printf("\t%s%s%s %sSKIPPED%s\n", TERM_CYAN, #s, TERM_RESET, TERM_YELLOW, TERM_RESET); test_skipped++; testy_skip(#s); } while(0)
+// Exit status is the number of failures, capped at 255: POSIX exit codes are
+// 8 bits, so 256 failures would otherwise wrap to 0 and look like success.
+#define END_TESTS()     do { printf("\n%sTest pass completed%s.\nEvaluated %s%d%s modules, %s%d%s suites, and %s%d%s tests with %s%d%s failed and %s%d%s skipped test case(s).\n\n", TERM_BRIGHT_MAGENTA, TERM_RESET, TERM_GREEN, test_modules, TERM_RESET, TERM_GREEN, test_suites, TERM_RESET, TERM_GREEN, test_number, TERM_RESET, test_failures ? TERM_BRIGHT_RED : TERM_GREEN, test_failures, TERM_RESET, TERM_YELLOW, test_skipped, TERM_RESET); return testy_end(); } while(0)
 
 #ifndef TRUE
 #	define TRUE 1
