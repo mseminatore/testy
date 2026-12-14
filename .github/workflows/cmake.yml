@@ -37,3 +37,11 @@ jobs:
       # See https://cmake.org/cmake/help/latest/manual/ctest.1.html for more detail
       run: ctest -C ${{env.BUILD_TYPE}}
 
+
+    - name: Check TESTY_REPORT output and exit codes
+      run: python3 check_report.py ${{github.workspace}}/build/selftest
+
+    - name: Compile as C++
+      run: |
+        g++ -x c++ -Wall -Wextra -c test_main.c -o /tmp/test_main_cpp.o
+        g++ -x c++ -Wall -Wextra -c example_test.c -o /tmp/example_test_cpp.o

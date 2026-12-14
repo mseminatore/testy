@@ -16,3 +16,8 @@ add_library(testy STATIC test_main.c)
 # add the executables
 add_executable(example_test example_test.c )
 target_link_libraries(example_test PRIVATE testy)
+
+# self test for the TESTY_REPORT file; fails on purpose, so it is checked by
+# check_report.py rather than registered with CTest
+add_executable(selftest selftest.c)
+target_link_libraries(selftest PRIVATE testy)
